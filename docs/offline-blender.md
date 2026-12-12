@@ -221,7 +221,16 @@ roots, replace `--runtime` with `--av-core`, `--av-blender` and `--mcp-root`
 pointing to the three package parent directories. The task home is a single
 directory name beside the fixture.
 
-The fixture requires a full service kit. Its web ZIP must have SHA-256
+The shared SDK's `tools/build_motion_candidate.py` builds a separate local
+Blender and Unreal preview with no service. Its candidate lock identifies the
+specific local Web build of `6cda65821e51718340f15c61282113864c4d2141`.
+The original service fixture retains its independent pin. The builder runs `tests/verify_motion_candidate.py`
+against the verified kit, checks the loader's source roots and the SDK web entry,
+and compares the original archive bytes against the kit's web pin. This check
+does not register the add-on. Keep the service fixture and its independent pins
+unchanged until the corresponding release and service have been reviewed.
+
+The original fixture requires a full service kit. Its web ZIP must have SHA-256
 `11b3018e1251218a355ab3ef6ded7e3ac9701762fc336c629fa2af58ee6892f2`.
 The service must have SHA-256
 `2485cd3f87e4b9feae3f27505f68bdfa05b7cd0e18e9e1f94a2115753e5bb28c`
