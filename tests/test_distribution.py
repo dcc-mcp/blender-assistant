@@ -79,7 +79,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 import blender_assistant as addon
-assert Path(addon.__file__).resolve().parent == Path.cwd() / "blender_assistant"
+assert Path(addon.__file__).parent.samefile(Path.cwd() / "blender_assistant")
 assert addon.bl_info["version"] == (0, 1, 0)
 assert addon.__version__ == "0.1.0"
 assert all(callable(getattr(addon, name)) for name in ("register", "unregister", "show"))
