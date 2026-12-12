@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "blender_assistant"
+version = "0.1.0"
+name = "DCC Buddy"
+tagline = "Open DCC Buddy for the current Blender process"
+maintainer = "Long Hao <hal.long@outlook.com>"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:MIT"]
+
+[permissions]
+files = "Load the packaged interface and local service descriptor"
+network = "Connect to the local DCC Buddy service"

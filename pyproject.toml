@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blender-assistant"
+version = "0.1.0"
+description = "DCC Buddy add-on for the current Blender process"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["dcc-assistant-host==0.1.0"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["blender_assistant"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+blender_assistant = ["blender_manifest.toml"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

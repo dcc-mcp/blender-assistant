@@ -1,0 +1,7 @@
+# Python runtime for the Windows x64 Blender 5.1.1 floating-window fixture.
+# Use a private wheelhouse with the reviewed artifacts listed in offline-blender.md.
+auroraview==0.5.15
+auroraview-blender==0.1.0b1
+dcc-mcp-blender==0.1.43
+dcc-mcp-core==0.22.5
+dcc-mcp-server==0.20.53
