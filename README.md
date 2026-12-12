@@ -19,9 +19,17 @@ source revisions, verified artifact digests and an operator-run acceptance test.
   with `BlenderSession.open(configure=...)`. The reference installation pairs
   `auroraview-blender==0.1.0b1` with `auroraview==0.5.15`.
 - An enabled `dcc-mcp-blender` adapter with a registered in-process server, the
-  local DCC-MCP Gateway, and DCC-MCP Desktop or the local DCC Buddy service with
+  local DCC-MCP Gateway, and DCC Buddy Desktop or its local service with
   a configured model provider. See the [shared host guide](https://github.com/dcc-mcp/dcc-assistant-host)
   for service configuration.
+
+## Panel appearance
+
+With a compatible host SDK, the panel reads Blender's current Properties editor
+background and text when it opens. Text fields and selected controls use the
+active theme where the colour pairs are opaque and legible. Close and reopen
+the panel after changing Blender themes. Older SDKs use the Blender profile.
+The add-on never writes preferences or changes another editor.
 
 ## Install a managed release
 
