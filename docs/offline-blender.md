@@ -222,8 +222,10 @@ pointing to the three package parent directories. The task home is a single
 directory name beside the fixture.
 
 The shared SDK's `tools/build_motion_candidate.py` builds a separate local
-Blender and Unreal preview with no service. Its candidate lock identifies the
-specific local Web build of `6cda65821e51718340f15c61282113864c4d2141`.
+Blender and Unreal preview with no service. Its `motion-candidate.lock.json`
+identifies the exact Web source revision, byte count and SHA-256. Use the
+matching Desktop broker, enable its embedded assistant and choose Desktop
+mode. Open **Window → DCC Buddy** after the local adapter has registered.
 The original service fixture retains its independent pin. The builder runs `tests/verify_motion_candidate.py`
 against the verified kit, checks the loader's source roots and the SDK web entry,
 and compares the original archive bytes against the kit's web pin. This check

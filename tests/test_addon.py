@@ -128,6 +128,16 @@ class AddonTests(unittest.TestCase):
         self.runtime.transport.assert_not_called()
         self.runtime.entry.assert_not_called()
 
+    def test_show_passes_only_snapshot_options_before_bootstrapping_the_view(self):
+        rt = self.runtime
+        rt.install()
+        options = {"appearance": {"theme": "light", "colors": {"canvas": "#F5F6F7"}}}
+        module = importlib.import_module("blender_assistant._window")
+        with patch.object(module, "_theme_options", return_value=options) as read:
+            self.addon.show()
+            read.assert_called_once_with(self.bpy, rt.bridge)
+        self.assertEqual(rt.bridge.call_args.kwargs["appearance"], options["appearance"])
+
     def test_show_reuses_one_live_view_and_supplies_the_bridge_contract(self):
         rt = self.runtime
         rt.install()
