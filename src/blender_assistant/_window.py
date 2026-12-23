@@ -240,9 +240,11 @@ class Window:
                     self._bridge.close()
                     self._bridge = None
             finally:
-                if self._dock is not None:
-                    self._dock.close()
-                    self._dock = None
-                if self._session is not None:
-                    self._session.stop()
-                    self._session = None
+                try:
+                    if self._dock is not None:
+                        self._dock.close()
+                        self._dock = None
+                finally:
+                    if self._session is not None:
+                        self._session.stop()
+                        self._session = None

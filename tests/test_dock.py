@@ -171,6 +171,23 @@ class DockedWindowTests(unittest.TestCase):
         self.rt.bridge.return_value.replace_document.assert_called_once()
         self.rt.bridge.return_value.close.assert_not_called()
 
+    def test_failed_dock_cleanup_still_stops_the_session(self):
+        self.addon.show()
+        (editor,) = self.docks
+        (session,) = self.rt.sessions
+        original_stop = editor.stop.side_effect
+        editor.stop.side_effect = lambda **kwargs: (
+            (_ for _ in ()).throw(RuntimeError("retiring"))
+            if kwargs.get("force")
+            else original_stop(**kwargs)
+        )
+        with self.assertRaisesRegex(RuntimeError, "Retry unregister"):
+            self.addon.unregister()
+        session.stop.assert_called_once_with()
+        self.assertFalse(self.bpy.app.timers.callbacks)
+        editor.stop.side_effect = original_stop
+        self.addon.unregister()
+
     def test_invalid_display_mode_does_not_open_any_view(self):
         with self.assertRaises(ValueError):
             self.addon.show(mode="unexpected")
