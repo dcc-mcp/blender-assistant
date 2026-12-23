@@ -95,6 +95,7 @@ class Window:
         self._document = None
         self.mode = None
         self.dock_reason = None
+        self.dock_unavailable = False
         # Blender identifies a timer by the exact callback object.
         self._timer = None
 
@@ -180,6 +181,7 @@ class Window:
             else:
                 self.mode = "DOCK"
                 self.dock_reason = None
+                self.dock_unavailable = False
                 return view
         view = self._float()
         self.mode = "FLOAT"

@@ -121,6 +121,29 @@ class DockedWindowTests(unittest.TestCase):
         self.assertIs(original, self.addon.show())
         self.rt.transport.assert_called_once()
 
+    def test_context_failure_keeps_dock_menu_action_and_recovers_after_retry(self):
+        self.bpy.context.window.screen.areas = []
+        self.addon.show()
+        (draw,) = self.bpy.menu
+        options = []
+        menu = SimpleNamespace(layout=Mock())
+        menu.layout.operator.side_effect = lambda *args, **kwargs: options.append(
+            SimpleNamespace(args=args, kwargs=kwargs, mode="AUTO")
+        ) or options[-1]
+        draw(menu, None)
+        self.assertEqual(len(options), 2)
+        self.assertEqual(options[0].args, ("dcc_buddy.show",))
+        self.assertEqual(options[1].kwargs["text"], "Dock DCC Buddy")
+        self.assertEqual(options[1].mode, "DOCK")
+
+        self.bpy.context.window.screen.areas = [self.area]
+        self.factory.side_effect = None
+        docked = self.addon.show(mode="DOCK")
+        self.assertTrue(docked.is_alive())
+        self.assertIs(docked, self.addon.show())
+        self.rt.bridge.return_value.replace_document.assert_called_once()
+        self.rt.transport.assert_called_once()
+
     def test_pending_write_keeps_the_old_document(self):
         floating = self.addon.show(mode="FLOAT")
         self.rt.bridge.return_value.replace_document.side_effect = RuntimeError("pending action")

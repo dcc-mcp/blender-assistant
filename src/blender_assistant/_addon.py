@@ -20,7 +20,7 @@ def _require_main_thread():
 def _draw_menu(menu, _context):
     menu.layout.operator("dcc_buddy.show")
     window = _registration.window if _registration is not None else None
-    if window is not None and window.mode and not window.dock_reason:
+    if window is not None and window.mode and not window.dock_unavailable:
         docked = window.mode == "DOCK"
         option = menu.layout.operator(
             "dcc_buddy.show", text="Float DCC Buddy" if docked else "Dock DCC Buddy"
