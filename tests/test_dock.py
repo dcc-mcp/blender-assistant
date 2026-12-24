@@ -111,11 +111,24 @@ class DockedWindowTests(unittest.TestCase):
         self.assertEqual(self.bpy.classes, [])
         self.assertFalse(self.bpy.app.timers.callbacks)
 
+    def _menu_options(self):
+        (draw,) = self.bpy.menu
+        options = []
+        menu = SimpleNamespace(layout=Mock())
+        menu.layout.operator.side_effect = lambda *args, **kwargs: options.append(
+            SimpleNamespace(args=args, kwargs=kwargs, mode="AUTO")
+        ) or options[-1]
+        draw(menu, None)
+        return options
+
     def test_unavailable_bundle_uses_existing_window_and_never_splits(self):
         self.factory.side_effect = RuntimeError("no packaged renderer")
         original = self.addon.show()
         self.assertFalse(self.docks)
         self.assertIs(original, self.addon.show())
+        options = self._menu_options()
+        self.assertEqual(len(options), 1)
+        self.assertEqual(options[0].args, ("dcc_buddy.show",))
         with self.assertRaisesRegex(RuntimeError, "no packaged renderer"):
             self.addon.show(mode="DOCK")
         self.assertIs(original, self.addon.show())
@@ -124,20 +137,13 @@ class DockedWindowTests(unittest.TestCase):
     def test_context_failure_keeps_dock_menu_action_and_recovers_after_retry(self):
         self.bpy.context.window.screen.areas = []
         self.addon.show()
-        (draw,) = self.bpy.menu
-        options = []
-        menu = SimpleNamespace(layout=Mock())
-        menu.layout.operator.side_effect = lambda *args, **kwargs: options.append(
-            SimpleNamespace(args=args, kwargs=kwargs, mode="AUTO")
-        ) or options[-1]
-        draw(menu, None)
+        options = self._menu_options()
         self.assertEqual(len(options), 2)
         self.assertEqual(options[0].args, ("dcc_buddy.show",))
         self.assertEqual(options[1].kwargs["text"], "Dock DCC Buddy")
         self.assertEqual(options[1].mode, "DOCK")
 
         self.bpy.context.window.screen.areas = [self.area]
-        self.factory.side_effect = None
         docked = self.addon.show(mode="DOCK")
         self.assertTrue(docked.is_alive())
         self.assertIs(docked, self.addon.show())
@@ -170,6 +176,39 @@ class DockedWindowTests(unittest.TestCase):
         self.rt.transport.assert_called_once()
         self.rt.bridge.return_value.replace_document.assert_called_once()
         self.rt.bridge.return_value.close.assert_not_called()
+
+    def test_renderer_recovery_pending_write_keeps_the_dock_connection(self):
+        self.addon.show()
+        editor = self.docks[0]
+        editor.last_error = "renderer disconnected"
+        self.rt.bridge.return_value.replace_document.side_effect = RuntimeError("pending action")
+        with self.assertLogs("blender_assistant", level="ERROR"):
+            self.assertEqual(self.bpy.app.timers.tick(), 0.5)
+        self.assertIs(self.addon.show().editor, editor)
+        self.rt.bridge.return_value.close.assert_not_called()
+        self.bpy.app.timers.tick()
+        self.addon.unregister()
+        self.rt.bridge.return_value.close.assert_called_once_with()
+        editor.stop.assert_called()
+
+    def test_renderer_recovery_failed_dock_retire_keeps_the_floating_successor(self):
+        self.addon.show()
+        editor = self.docks[0]
+        editor.last_error = "renderer disconnected"
+        original_stop = editor.stop.side_effect
+        editor.stop.side_effect = lambda **kwargs: (
+            (_ for _ in ()).throw(RuntimeError("retiring"))
+            if not kwargs.get("force")
+            else original_stop(**kwargs)
+        )
+        with self.assertLogs("blender_assistant", level="ERROR"):
+            self.assertEqual(self.bpy.app.timers.tick(), 0.5)
+        self.assertEqual(self.bpy.app.timers.tick(), 0.5)
+        self.assertEqual(self.rt.sessions[0].open.call_count, 1)
+        self.rt.bridge.return_value.close.assert_not_called()
+        editor.stop.side_effect = original_stop
+        self.addon.unregister()
+        self.rt.bridge.return_value.close.assert_called_once_with()
 
     def test_failed_dock_cleanup_still_stops_the_session(self):
         self.addon.show()

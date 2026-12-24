@@ -177,6 +177,7 @@ class Window:
                 if mode == "DOCK":
                     raise
                 self.dock_reason = str(exc)
+                self.dock_unavailable = exc.unavailable
                 _LOG.info("DCC Buddy is using a floating view. %s", self.dock_reason)
             else:
                 self.mode = "DOCK"
@@ -214,7 +215,13 @@ class Window:
             identity = read_context().instance_id
             if self.mode == "DOCK" and self._instance_id == identity and self._dock.failed:
                 _LOG.warning("DCC Buddy editor lost the renderer. Restoring a floating view.")
-                self.move("FLOAT")
+                try:
+                    self.move("FLOAT")
+                except Exception:
+                    _LOG.exception("DCC Buddy could not restore a floating view")
+                    if self.live_view(identity) is not None:
+                        return 0.5
+                    raise
             if self.live_view(identity) is not None:
                 if self.mode == "FLOAT":
                     self._bridge.bootstrap()

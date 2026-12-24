@@ -7,7 +7,15 @@ ENTRY = "auroraview://app/__host__.html"
 
 
 class DockUnavailable(RuntimeError):
-    """The installed runtime or the active Blender workspace has no native route."""
+    """The active Blender workspace has no temporary native route."""
+
+    unavailable = False
+
+
+class DockUnsupported(DockUnavailable):
+    """The installed runtime lacks the native docking capability."""
+
+    unavailable = True
 
 
 def _target(context, slot):
@@ -93,14 +101,17 @@ class Dock:
             from dcc_assistant_host.bundle import packaged_assets
             from dcc_assistant_host.web_bridge import WebBridge
         except ImportError as exc:
-            raise DockUnavailable("This installation supports floating windows only.") from exc
+            raise DockUnsupported("This installation supports floating windows only.") from exc
         if not callable(getattr(WebBridge, "replace_document", None)):
-            raise DockUnavailable("The host bridge does not support changing views.")
+            raise DockUnsupported("The host bridge does not support changing views.")
         try:
             renderer = packaged_renderer(self.bpy.context)
         except (ImportError, RuntimeError) as exc:
-            raise DockUnavailable(str(exc)) from exc
-        root, pins, styles = packaged_assets()
+            raise DockUnsupported(str(exc)) from exc
+        try:
+            root, pins, styles = packaged_assets()
+        except (ImportError, RuntimeError) as exc:
+            raise DockUnsupported(str(exc)) from exc
         if self._operator is None:
             operator = editor_input_class("dcc_buddy", lambda: self.editor, bpy=self.bpy)
             self.bpy.utils.register_class(operator)
