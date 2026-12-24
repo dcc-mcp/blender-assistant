@@ -19,6 +19,13 @@ def _require_main_thread():
 
 def _draw_menu(menu, _context):
     menu.layout.operator("dcc_buddy.show")
+    window = _registration.window if _registration is not None else None
+    if window is not None and window.mode and not window.dock_unavailable:
+        docked = window.mode == "DOCK"
+        option = menu.layout.operator(
+            "dcc_buddy.show", text="Float DCC Buddy" if docked else "Dock DCC Buddy"
+        )
+        option.mode = "FLOAT" if docked else "DOCK"
 
 
 def _remove_handler(handlers, callback):
@@ -34,6 +41,10 @@ class _Registration:
         self._opening = False
         self.enabled = False
 
+    @property
+    def window(self):
+        return self._window
+
     def install(self):
         bpy = self.bpy
 
@@ -41,10 +52,20 @@ class _Registration:
             bl_idname = "dcc_buddy.show"
             bl_label = "DCC Buddy"
             bl_description = "Open DCC Buddy for this Blender process"
+            if hasattr(bpy, "props"):
+                mode: bpy.props.EnumProperty(
+                    items=[
+                        ("AUTO", "Open", "Prefer a native Blender editor"),
+                        ("DOCK", "Dock", "Return to the Blender editor"),
+                        ("FLOAT", "Float", "Move the same conversation to a window"),
+                    ],
+                    default="AUTO",
+                    options={"SKIP_SAVE"},
+                )
 
             def execute(self, context):
                 try:
-                    show()
+                    show(mode=getattr(self, "mode", "AUTO"))
                 except Exception as exc:
                     self.report({"ERROR"}, str(exc))
                     return {"CANCELLED"}
@@ -80,16 +101,22 @@ class _Registration:
             self._undo.append(partial(_remove_handler, exit_pre, release_window))
         self.enabled = True
 
-    def show(self):
+    def show(self, mode):
+        if mode not in ("AUTO", "DOCK", "FLOAT"):
+            raise ValueError("Unknown DCC Buddy view mode")
         if self._opening:
             raise RuntimeError("DCC Buddy is already opening.")
         self._opening = True
+        moving = False
         try:
             instance_id = read_context().instance_id
             if self._window is not None:
                 view = self._window.live_view(instance_id)
                 if view is not None:
-                    return view
+                    if mode in ("AUTO", self._window.mode):
+                        return view
+                    moving = True
+                    return self._window.move(mode)
                 self._close_window()
             if not instance_id:
                 raise RuntimeError(
@@ -97,8 +124,10 @@ class _Registration:
                     "in this process before opening DCC Buddy."
                 )
             self._window = Window(self.bpy, instance_id)
-            return self._window.open()
+            return self._window.open(mode)
         except BaseException:
+            if moving and self._window.live_view(instance_id) is not None:
+                raise
             try:
                 self._close_window()
             except Exception:
@@ -159,12 +188,12 @@ def register():
         raise
 
 
-def show():
+def show(*, mode="AUTO"):
     """Return the current live view, lazily registering the add-on if necessary."""
     register()
     if _registration is None:
         raise RuntimeError("DCC Buddy needs an interactive Blender session.")
-    return _registration.show()
+    return _registration.show(mode)
 
 
 def unregister():

@@ -1,9 +1,10 @@
-"""One floating AuroraView window, scoped to one Blender registration."""
+"""One AuroraView document and one transport per Blender registration."""
 
 import logging
 from inspect import signature
 
 from ._context import read_context
+from ._dock import Dock, DockUnavailable
 
 _LOG = logging.getLogger(__name__)
 _VIEW_ID = "org.dcc-mcp.assistant"
@@ -90,28 +91,42 @@ class Window:
         self._instance_id = instance_id
         self._session = None
         self._bridge = None
+        self._dock = None
+        self._document = None
+        self.mode = None
+        self.dock_reason = None
+        self.dock_unavailable = False
         # Blender identifies a timer by the exact callback object.
         self._timer = None
 
     def live_view(self, instance_id):
         if self._timer is None or self._session is None or self._instance_id != instance_id:
             return None
+        if self.mode == "DOCK":
+            return self._dock if self._dock.is_alive() else None
         view = self._session.views.get(_VIEW_ID)
         return view if view is not None and view.is_alive() else None
 
-    def open(self):
+    def open(self, mode="AUTO"):
         from auroraview_blender import BlenderSession
         from dcc_assistant_host.bundle import packaged_entry
+
+        self._entry = packaged_entry()
+        self._session = BlenderSession(self._bpy)
+        self._session.start()
+        self._dock = Dock(self._bpy, self._session.scheduler)
+        view = self._present(mode)
+        self._timer = self._poll
+        self._bpy.app.timers.register(self._timer)
+        return view
+
+    def _connect(self, adapter, url):
         from dcc_assistant_host.desktop import DesktopSession
-        from dcc_assistant_host.surface import assistant_entry_url
         from dcc_assistant_host.web_bridge import WebBridge
 
-        entry = packaged_entry()
-        url = assistant_entry_url()
-        options = _theme_options(self._bpy, WebBridge)
-
-        def configure(view):
-            adapter = _View(view)
+        if self._bridge is not None:
+            self._bridge.replace_document(adapter, url)
+        else:
             transport = DesktopSession(self._instance_id, "blender")
             try:
                 self._bridge = WebBridge(
@@ -121,15 +136,22 @@ class Window:
                     transport,
                     read_context=read_context,
                     host_surface="blender",
-                    **options,
+                    **_theme_options(self._bpy, WebBridge),
                 )
             except BaseException:
                 transport.close()
                 raise
-            self._bridge.install()
+        self._document = adapter
+        return self._bridge
 
-        self._session = BlenderSession(self._bpy)
-        self._session.start()
+    def _float(self):
+        from dcc_assistant_host.surface import assistant_entry_url
+
+        url = assistant_entry_url()
+
+        def configure(view):
+            self._connect(_View(view), url).install()
+
         view = self._session.open(
             _VIEW_ID,
             configure=configure,
@@ -137,7 +159,7 @@ class Window:
             width=440,
             height=440,
             url=url,
-            asset_root=str(entry.parent),
+            asset_root=str(self._entry.parent),
             debug=False,
             allow_new_window=False,
             allow_file_protocol=False,
@@ -145,16 +167,64 @@ class Window:
         )
         if self._bridge is None:
             raise RuntimeError("AuroraView did not configure the DCC Buddy window.")
-        self._timer = self._poll
-        self._bpy.app.timers.register(self._timer)
+        return view
+
+    def _present(self, mode):
+        if mode in ("AUTO", "DOCK"):
+            try:
+                view = self._dock.open(self._connect)
+            except DockUnavailable as exc:
+                if mode == "DOCK":
+                    raise
+                self.dock_reason = str(exc)
+                self.dock_unavailable = exc.unavailable
+                _LOG.info("DCC Buddy is using a floating view. %s", self.dock_reason)
+            else:
+                self.mode = "DOCK"
+                self.dock_reason = None
+                self.dock_unavailable = False
+                return view
+        view = self._float()
+        self.mode = "FLOAT"
+        return view
+
+    def _retire(self, mode):
+        if mode == "FLOAT":
+            self._session.close(_VIEW_ID)
+        else:
+            self._dock.retire()
+
+    def move(self, mode):
+        """Keep a working document when preflight fails. Never replay an action."""
+        before, old = self.mode, self._document
+        try:
+            view = self._present(mode)
+        except Exception:
+            if self._document is not old:
+                # A new challenge was issued. The old page cannot be authorized again.
+                self._retire(before)
+                self._present(before)
+            raise
+        self._retire(before)
         return view
 
     def _poll(self):
         if self._timer is None:
             return None
         try:
-            if self.live_view(read_context().instance_id) is not None:
-                self._bridge.bootstrap()
+            identity = read_context().instance_id
+            if self.mode == "DOCK" and self._instance_id == identity and self._dock.failed:
+                _LOG.warning("DCC Buddy editor lost the renderer. Restoring a floating view.")
+                try:
+                    self.move("FLOAT")
+                except Exception:
+                    _LOG.exception("DCC Buddy could not restore a floating view")
+                    if self.live_view(identity) is not None:
+                        return 0.5
+                    raise
+            if self.live_view(identity) is not None:
+                if self.mode == "FLOAT":
+                    self._bridge.bootstrap()
                 return 0.5
         except Exception:
             _LOG.exception("DCC Buddy window update failed")
@@ -177,6 +247,11 @@ class Window:
                     self._bridge.close()
                     self._bridge = None
             finally:
-                if self._session is not None:
-                    self._session.stop()
-                    self._session = None
+                try:
+                    if self._dock is not None:
+                        self._dock.close()
+                        self._dock = None
+                finally:
+                    if self._session is not None:
+                        self._session.stop()
+                        self._session = None

@@ -63,6 +63,7 @@ class DistributionTests(unittest.TestCase):
                     "blender_assistant/__init__.py",
                     "blender_assistant/_addon.py",
                     "blender_assistant/_context.py",
+                    "blender_assistant/_dock.py",
                     "blender_assistant/_window.py",
                     "blender_assistant/deploy.py",
                     "blender_assistant/blender_manifest.toml",

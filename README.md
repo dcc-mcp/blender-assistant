@@ -1,7 +1,8 @@
 # DCC Buddy for Blender
 
 `blender-assistant` 0.1.0 adds **Window → DCC Buddy** to Blender 4.x and 5.x.
-The command opens one floating AuroraView window for the current Blender process.
+The command prefers a native Blender editor when a verified packaged renderer is available.
+Existing installations can keep using the AuroraView floating window.
 Enabling the add-on registers the command without opening a window or starting a server.
 
 For a managed installation, use the [offline Blender deployment guide](docs/offline-blender.md).
@@ -23,13 +24,32 @@ source revisions, verified artifact digests and an operator-run acceptance test.
   a configured model provider. See the [shared host guide](https://github.com/dcc-mcp/dcc-assistant-host)
   for service configuration.
 
+## Docking and floating
+
+On Windows with Blender Python 3.12 or newer, the optional native route needs
+an AuroraView Blender build with `editor_input_class`, an offscreen client
+and matching portable bundle with package support, and a host SDK with
+`packaged_assets` and `WebBridge.replace_document`. Select the verified
+bundle in AuroraView preferences or set `AURORAVIEW_RENDERER_BUNDLE`
+for the Blender process. The older reference pins below support floating.
+No runtime is fetched on launch.
+
+From a workspace with a 3D Viewport, choose **Window → DCC Buddy**.
+The add-on splits a native area and draws into the new Image Editor.
+Use **Window → Float DCC Buddy** or **Window → Dock DCC Buddy** to move the
+same conversation. Python callers can use `show(mode="FLOAT")` and
+`show(mode="DOCK")`. A move retains the current service connection, rotates
+the document challenge and refuses to abandon an unconfirmed action. Wait
+for the action to finish before trying again. A restored split remains part
+of the workspace and is reused when its original bindings still match.
+
 ## Panel appearance
 
 With a compatible host SDK, the panel reads Blender's current Properties editor
 background and text when it opens. Text fields and selected controls use the
 active theme where the colour pairs are opaque and legible. Close and reopen
 the panel after changing Blender themes. Older SDKs use the Blender profile.
-The add-on never writes preferences or changes another editor.
+Theme sampling never writes Blender preferences.
 
 ## Install a managed release
 
@@ -64,6 +84,7 @@ scripts/addons/blender_assistant/
     __init__.py
     _addon.py
     _context.py
+    _dock.py
     _window.py
     deploy.py
     blender_manifest.toml
